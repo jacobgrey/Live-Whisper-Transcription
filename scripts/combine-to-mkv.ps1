@@ -1,7 +1,7 @@
 param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Inputs)
 
 if (-not $Inputs -or $Inputs.Count -eq 0) {
-    Write-Host "Usage: combine-flacs.ps1 <folder> | <file1.flac> <file2.flac> ..." -ForegroundColor Red
+    Write-Host "Usage: combine-to-mkv.ps1 <folder> | <file1.flac|.aac|.ogg> <file2> ..." -ForegroundColor Red
     exit 1
 }
 
@@ -13,6 +13,7 @@ if (-not (Test-Path -LiteralPath $ffmpeg)) {
     exit 1
 }
 
+$exts = @('.flac', '.aac', '.ogg')
 $flacs = @()
 foreach ($p in $Inputs) {
     $p = $p.TrimEnd('\','"')
@@ -22,21 +23,21 @@ foreach ($p in $Inputs) {
     }
     $item = Get-Item -LiteralPath $p
     if ($item.PSIsContainer) {
-        $flacs += Get-ChildItem -LiteralPath $item.FullName -Filter '*.flac' -File
-    } elseif ($item.Extension -ieq '.flac') {
+        $flacs += Get-ChildItem -LiteralPath $item.FullName -File | Where-Object { $exts -contains $_.Extension.ToLower() }
+    } elseif ($exts -contains $item.Extension.ToLower()) {
         $flacs += $item
     } else {
-        Write-Host "Skipping (not .flac): $($item.Name)" -ForegroundColor Yellow
+        Write-Host "Skipping (not .flac/.aac/.ogg): $($item.Name)" -ForegroundColor Yellow
     }
 }
 
 $flacs = $flacs | Sort-Object FullName -Unique | Sort-Object Name
 if ($flacs.Count -eq 0) {
-    Write-Host "No .flac files found." -ForegroundColor Red
+    Write-Host "No .flac/.aac/.ogg files found." -ForegroundColor Red
     exit 1
 }
 
-Write-Host "Found $($flacs.Count) FLAC file(s):"
+Write-Host "Found $($flacs.Count) audio file(s):"
 $flacs | ForEach-Object { Write-Host "  $($_.Name)" }
 
 $ffargs = @()
